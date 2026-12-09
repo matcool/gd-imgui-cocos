@@ -352,11 +352,13 @@ void ImGuiCocos::newFrame() {
 		io.DeltaTime = 1.f / 60.f;
 	}
 
+#ifndef GEODE_IS_MOBILE
 	if (auto pos = geode::cocos::getMousePos(); !pos.isZero()) {
 		const auto mouse = cocosToFrame(pos);
 		io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
 		io.AddMousePosEvent(mouse.x, mouse.y);
 	}
+#endif
 
 	auto* kb = director->getKeyboardDispatcher();
 	io.KeyAlt = kb->getAltKeyPressed() || kb->getCommandKeyPressed(); // look
@@ -478,7 +480,7 @@ void ImGuiCocos::renderFrame() const {
 
 	auto* drawData = ImGui::GetDrawData();
 
-	const bool hasVtxOffset = ImGui::GetIO().BackendFlags | ImGuiBackendFlags_RendererHasVtxOffset;
+	const bool hasVtxOffset = (ImGui::GetIO().BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;
 
 #ifdef IMGUI_HAS_TEXTURES
 	if (drawData->Textures != nullptr) {

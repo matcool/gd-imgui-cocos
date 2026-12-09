@@ -212,41 +212,54 @@ class $modify(ImGuiCocosCCKeyboardDispatcher, CCKeyboardDispatcher) {
 
 #ifndef IMGUI_ILL_HANDLE_TOUCHES
 class $modify(ImGuiCocosCCTouchDispatcher, CCTouchDispatcher) {
+	static void onModify(auto& self) {
+        if (auto res = self.setHookPriorityPre("cocos2d::CCTouchDispatcher::touches", Priority::First); !res)
+            log::warn("Hook priority failed: CCTouchDispatcher::touches: {}", res.unwrapErr());
+    }
+
 	void touches(CCSet* touches, CCEvent* event, unsigned int type) {
-		if (!ImGuiCocos::get().isInitialized() || !touches)
+		auto& imCocos = ImGuiCocos::get();
+		static int activeTouchId = -1;
+
+		if (!imCocos.isInitialized() || !touches) {
+			activeTouchId = -1;
 			return CCTouchDispatcher::touches(touches, event, type);
+		}
 
-		auto& io = ImGui::GetIO();
-		auto* touch = static_cast<CCTouch*>(touches->anyObject());
-
+		CCTouch* touch = nullptr;
+		
+		for (auto it = touches->begin(); it != touches->end(); ++it) {
+			auto* candidate = static_cast<CCTouch*>(*it);
+            if (!candidate) continue;
+            if (activeTouchId == -1 || candidate->getID() == activeTouchId) {
+				touch = candidate;
+                break;
+            }
+        }
+		
 		if (!touch) return CCTouchDispatcher::touches(touches, event, type);
 
-		// add mouse source events, so imgui can handle touches right
-		if (geode::cocos::getMousePos().isZero()) {
-			// touch->getLocation() can be different from geode::cocos::getMousePos()!
-			const auto pos = ImGuiCocos::cocosToFrame(touch->getLocation());
-			io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-			io.AddMousePosEvent(pos.x, pos.y);
+		auto& io = ImGui::GetIO();
+
+		const auto pos = ImGuiCocos::cocosToFrame(touch->getLocation());
+		io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+		io.AddMousePosEvent(pos.x, pos.y);
+
+		if (type == CCTOUCHBEGAN) {
+			activeTouchId = touch->getID();
+			io.AddMouseButtonEvent(0, true);
+		} else if (type == CCTOUCHENDED || type == CCTOUCHCANCELLED) {
+			io.AddMouseButtonEvent(0, false);
+			io.AddMousePosEvent(-std::numeric_limits<float>::max(), -std::numeric_limits<float>::max());
+			activeTouchId = -1;
 		}
 
 		if (io.WantCaptureMouse || shouldBlockInput()) {
-			if (type == CCTOUCHBEGAN) {
-				io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-				io.AddMouseButtonEvent(0, true);
-			} else if (type == CCTOUCHENDED || type == CCTOUCHCANCELLED) {
-				io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-				io.AddMouseButtonEvent(0, false);
-			}
-			if (type == CCTOUCHMOVED) {
-				CCTouchDispatcher::touches(touches, event, CCTOUCHCANCELLED);
-			}
-		} else {
-			if (type != CCTOUCHMOVED) {
-				io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-				io.AddMouseButtonEvent(0, false);
-			}
-			CCTouchDispatcher::touches(touches, event, type);
-		}
+            if (type == CCTOUCHMOVED) CCTouchDispatcher::touches(touches, event, CCTOUCHCANCELLED);
+            return;
+        }
+
+        CCTouchDispatcher::touches(touches, event, type);
 	}
 };
 #endif
