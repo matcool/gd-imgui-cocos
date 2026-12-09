@@ -1,6 +1,8 @@
 #include <imgui-cocos.hpp>
 
 #include <Geode/Geode.hpp>
+using cocos2d::enumKeyCodes;
+
 #include <Geode/modify/CCMouseDispatcher.hpp>
 #include <Geode/modify/CCIMEDispatcher.hpp>
 #include <Geode/modify/CCTouchDispatcher.hpp>
